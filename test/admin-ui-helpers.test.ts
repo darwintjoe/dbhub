@@ -151,6 +151,40 @@ describe("data safety score", () => {
     expect(result.score).toBeLessThanOrEqual(100);
   });
 
+  it("applies the replica-health cap from an overview payload", () => {
+    const result = computeDataSafetyScore({
+      chain: { verify: { ok: true, verifiedAt: recent() } },
+      backup: { lastAt: recent() },
+      replica: {
+        target: "google-drive",
+        sal: { connected: true, provider: "Google Drive", health: "Storage connection is working." },
+        health: { level: "CRITICAL", score: 25, label: "Needs attention", message: "x", action: "y", reasons: [], checkedAt: recent() },
+      },
+      outbox: { counts: { failed: 0 }, oldestPendingAgeMs: 1000 },
+      disks: [{ freeBytes: 500e9, usedPercent: 30 }],
+      devices: [{ online: true }],
+      counts: { accepted: 10, quarantined: 0 },
+    });
+    expect(result.score).toBeLessThanOrEqual(35);
+  });
+
+  it("scores a healthy overview payload at 100", () => {
+    const result = computeDataSafetyScore({
+      chain: { verify: { ok: true, verifiedAt: recent() } },
+      backup: { lastAt: recent() },
+      replica: {
+        target: "google-drive",
+        sal: { connected: true, provider: "Google Drive", health: "Storage connection is working." },
+        health: { level: "GOOD", score: 100, label: "Well protected", message: "ok", action: "none", reasons: [], checkedAt: recent() },
+      },
+      outbox: { counts: { pending: 1, failed: 0, done: 10, uploading: 0 }, oldestPendingAgeMs: 60000 },
+      disks: [{ freeBytes: 500e9, usedPercent: 38 }],
+      devices: [{ online: true }],
+      counts: { accepted: 10, quarantined: 0 },
+    });
+    expect(result.score).toBe(100);
+  });
+
   it("maps score bands to labels", () => {
     const base = {
       chain: { verify: { ok: true, verifiedAt: recent() } },

@@ -27,7 +27,9 @@ export function computeDataSafetyScore(snapshot) {
   };
 
   // 1. Hash chain: verified OK (25) + fresh (10) = 35
-  const verify = s.chain?.verify || {};
+  // Accept either an overview payload (chain.verify) or a metrics sample
+  // (service.lastChainVerify) so the score reflects reality in both paths.
+  const verify = s.chain?.verify || s.service?.lastChainVerify || {};
   const verifiedAt = verify.verifiedAt || s.service?.lastChainVerifyAt || null;
   const chainOk = verify.ok === true;
   const chainFresh = chainOk && isRecent(verifiedAt, THRESHOLDS.chain.staleMs);
@@ -48,7 +50,7 @@ export function computeDataSafetyScore(snapshot) {
   const replica = s.replica || {};
   const sal = replica.sal || {};
   const salConnected = sal.connected === true;
-  const hasLocalReplica = replica.target === "folder";
+  const hasLocalReplica = replica.target === "folder" || replica.target === "local-folder";
   const outbox = s.outbox?.counts || {};
   const failed = num(outbox.failed) ?? 0;
   const stalePending = num(s.outbox?.oldestPendingAgeMs);

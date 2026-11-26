@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { addDevice, makeBundle, makeCtx } from "./helpers";
 import { IngestService } from "../src/services/ingest";
 import { BatchingService } from "../src/services/batching";
@@ -6,7 +9,8 @@ import { bundleHashFromBundle, payloadHash } from "../src/domain/hashing";
 import { FakeSequencerClient } from "./helpers/fake-saas";
 import { FakeGoogleDriveApi, MemoryTokenStore } from "./helpers/fake-google-drive";
 import {
-  DRIVE_FILE_SCOPE,
+  DRIVE_APPDATA_SCOPE,
+  FileTokenStore,
   GoogleDriveAdapter,
   GoogleDriveRevokedError,
   bundleObjectName,
@@ -44,7 +48,7 @@ function makeAdapter(
 
 describe("Google Drive object naming", () => {
   it("uses PRD §25 names inside appDataFolder", () => {
-    expect(DRIVE_FILE_SCOPE).toBe("https://www.googleapis.com/auth/drive.file");
+    expect(DRIVE_APPDATA_SCOPE).toBe("https://www.googleapis.com/auth/drive.appdata");
     expect(bundleObjectName("b-7-bdl_1")).toBe("b-0000000007-bdl_1.json");
     expect(bundleObjectName("b-0000000007-bdl_1.json")).toBe("b-0000000007-bdl_1.json");
     expect(snapshotObjectName("snap-1")).toBe("snap-1.json");
@@ -156,10 +160,13 @@ describe("GoogleDriveAdapter contract against fake API", () => {
     expect([...api.files.values()]).toHaveLength(1);
   });
 
-  it("accepts only drive.file scope and stays opt-in", async () => {
+  it("accepts only drive.appdata scope and rejects drive.file", async () => {
     const api = new FakeGoogleDriveApi();
     expect(() => makeAdapter(api, freshStore(), {
       scopes: ["https://www.googleapis.com/auth/drive"],
+    })).toThrow();
+    expect(() => makeAdapter(api, freshStore(), {
+      scopes: ["https://www.googleapis.com/auth/drive.file"],
     })).toThrow();
     const parsed = configSchema.safeParse({
       companyId: "c",
@@ -170,6 +177,15 @@ describe("GoogleDriveAdapter contract against fake API", () => {
       googleDrive: { scopes: ["https://www.googleapis.com/auth/drive"] },
     });
     expect(parsed.success).toBe(false);
+    const parsedFile = configSchema.safeParse({
+      companyId: "c",
+      replicaId: "r",
+      adminTokenHash: "a".repeat(64),
+      dataDir: "/tmp/d",
+      logDir: "/tmp/l",
+      googleDrive: { scopes: ["https://www.googleapis.com/auth/drive.file"] },
+    });
+    expect(parsedFile.success).toBe(false);
     expect(createStorageAdapter({ adapter: "null" }).name).toBe("null");
     expect(createStorageAdapter({ adapter: "memory" }).name).toBe("memory");
   });
@@ -197,6 +213,40 @@ describe("sync pause and payload boundary", () => {
       ctx.cleanup();
     }
   });
+
+describe("GoogleDriveAdapter lazy construction", () => {
+  it("reaches healthCheck true with a valid token file and a fake Google API seam", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "dbhub-gdrive-lazy-"));
+    const tokenPath = path.join(dir, "token.json");
+    await fs.writeFile(
+      tokenPath,
+      JSON.stringify({
+        access_token: "old-token",
+        refresh_token: "refresh",
+        expiry_date: Date.now() + 3_600_000,
+        scope: "https://www.googleapis.com/auth/drive.appdata",
+      }),
+      { mode: 0o600 },
+    );
+    if (process.platform !== "win32") await fs.chmod(tokenPath, 0o600);
+
+    const fakeApi = new FakeGoogleDriveApi();
+    const adapter = new GoogleDriveAdapter({
+      clientId: "client-id",
+      companyId: "cmp_test",
+      replicaId: "hub_1",
+      tokenStore: new FileTokenStore(tokenPath),
+      apiFactory: () => fakeApi,
+    });
+
+    try {
+      expect(await adapter.healthCheck()).toBe(true);
+      expect(fakeApi.calls.length).toBeGreaterThan(0);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+});
 
   it("sends bundle bytes to Drive but only metadata to SaaS", async () => {
     const ctx = makeCtx();

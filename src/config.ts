@@ -13,9 +13,15 @@ const storageSchema = z.object({
 const googleDriveSchema = z.object({
   clientId: z.string().default(""),
   tokenPath: z.string().default(""),
-  // drive.file only. Any other scope is rejected at config parse time.
-  scopes: z.array(z.literal("https://www.googleapis.com/auth/drive.file"))
-    .default(["https://www.googleapis.com/auth/drive.file"]),
+  // Optional file holding the OAuth client secret. Plain text or Google's
+  // downloaded installed-app JSON (`installed.client_secret`) is accepted.
+  clientSecretFile: z.string().default(""),
+  // Optional explicit loopback redirect. Defaults to the admin listener.
+  redirectUri: z.string().default(""),
+  // drive.appdata only (supersedes PRD's drive.file wording; appDataFolder requires it).
+  // Any other scope is rejected at config parse time.
+  scopes: z.array(z.literal("https://www.googleapis.com/auth/drive.appdata"))
+    .default(["https://www.googleapis.com/auth/drive.appdata"]),
 });
 
 const saasSchema = z.object({
@@ -85,7 +91,9 @@ export const configSchema = z.object({
   googleDrive: googleDriveSchema.default({
     clientId: "",
     tokenPath: "",
-    scopes: ["https://www.googleapis.com/auth/drive.file"],
+    clientSecretFile: "",
+    redirectUri: "",
+    scopes: ["https://www.googleapis.com/auth/drive.appdata"],
   }),
   limits: limitsSchema.default({
     maxBodyBytes: 5242880,
@@ -146,6 +154,7 @@ export function loadConfig(deps?: PathDeps): { config: Config; path: string } {
   if (config.storage.target === "folder" && config.storage.folderPath && !path.isAbsolute(config.storage.folderPath)) config.storage.folderPath = path.resolve(path.dirname(p), config.storage.folderPath);
   if (config.saas.deviceTokenFile && !path.isAbsolute(config.saas.deviceTokenFile)) config.saas.deviceTokenFile = path.resolve(path.dirname(p), config.saas.deviceTokenFile);
   if (config.googleDrive.tokenPath && !path.isAbsolute(config.googleDrive.tokenPath)) config.googleDrive.tokenPath = path.resolve(path.dirname(p), config.googleDrive.tokenPath);
+  if (config.googleDrive.clientSecretFile && !path.isAbsolute(config.googleDrive.clientSecretFile)) config.googleDrive.clientSecretFile = path.resolve(path.dirname(p), config.googleDrive.clientSecretFile);
   config.replicaId = sanitizeSerial(config.replicaId);
   return { config, path: p };
 }

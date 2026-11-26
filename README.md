@@ -46,7 +46,7 @@ Admin token for dev example config can be `dev-admin-token` only if you set `adm
 - `src/http` — device/admin APIs and admin UI
 - `docs/` — API, operations, design, platform, PRD alignment
 
-Replica targets: `null` (default), `folder`, and opt-in `google-drive`. Memory/local-folder remain the defaults for tests and CI; the Google adapter is only constructed when `storage.adapter=google-drive` and config keys are supplied.
+Replica targets: `null` (default), `folder`, and opt-in `google-drive`. Memory/local-folder remain the defaults for tests and CI; the Google adapter is only constructed when `storage.adapter=google-drive` and config keys are supplied. The Google adapter uses the `https://www.googleapis.com/auth/drive.appdata` scope (PRD §13.2's earlier `drive.file` wording is superseded).
 
 ## Acceptance (HEAD d84feb6)
 

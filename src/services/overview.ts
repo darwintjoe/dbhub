@@ -10,7 +10,7 @@ import type { BackupService } from "./backup";
 import type { CloudflareTunnelProvider } from "./cloudflare-tunnel";
 import type { MaintenanceService } from "./maintenance";
 import type { ReplicaHealth } from "./replica/replica-health";
-
+import type { StorageAdapter } from "./replica/storage-adapter";
 export interface OverviewDeps {
   config: Config;
   configService?: ConfigService;
@@ -23,6 +23,7 @@ export interface OverviewDeps {
   tunnel?: CloudflareTunnelProvider;
   maintenance?: MaintenanceService;
   replicaHealthProvider?: () => ReplicaHealth | Promise<ReplicaHealth>;
+  storageAdapter?: StorageAdapter | null;
   db?: any;
 }
 
@@ -102,17 +103,51 @@ export class OverviewService {
     };
 
     const storage = this.storageStatus(config);
-    // Live mode has no cloud/SAL integration. Describe only what actually exists:
-    // the local hub replica and (optionally) a folder replica target.
+    const adapter = this.deps.storageAdapter ?? null;
+    const adapterName = adapter?.name ?? config.storage?.adapter ?? "null";
+    const isDrive = adapterName === "google-drive" || config.storage?.adapter === "google-drive";
+    // replica.target prefers the new StorageAdapter kind when configured, but
+    // keeps the legacy storage.target value for older configs/tests.
+    const replicaTarget = (config.storage?.adapter && config.storage.adapter !== "null")
+      ? config.storage.adapter
+      : storage.target;
+
+    // SAL state is derived from the configured adapter + Drive health, not
+    // hardcoded. Plain-language strings only (PRD §22/§23).
+    let salConnected = false;
+    let salProvider: string | null = null;
+    let salHealth = "Not configured";
+    let salLastUploadAt: string | null = null;
+    if (isDrive) {
+      salProvider = "Google Drive";
+      const pausable = adapter as { driveStatus?: () => { revoked: boolean; message: string; action: string } } | null;
+      const driveStatus = typeof pausable?.driveStatus === "function" ? pausable.driveStatus() : null;
+      let healthy = false;
+      if (adapter && typeof adapter.healthCheck === "function") {
+        try { healthy = await adapter.healthCheck(); } catch { healthy = false; }
+      }
+      const revoked = driveStatus?.revoked === true;
+      salConnected = healthy && !revoked;
+      if (revoked && driveStatus) {
+        salHealth = driveStatus.message;
+      } else if (healthy) {
+        salHealth = driveStatus?.message ?? "Storage connection is working.";
+      } else {
+        salHealth = "The off-device copy is not reachable.";
+      }
+      const lastSuccess = typeof outbox.lastSuccessAt === "function" ? outbox.lastSuccessAt() : null;
+      salLastUploadAt = salConnected ? lastSuccess : null;
+    }
+
     const replica = {
-      target: storage.target,
+      target: replicaTarget,
       sal: {
-        connected: false,
-        provider: null,
-        health: "Not configured",
+        connected: salConnected,
+        provider: salProvider,
+        health: salHealth,
         quotaBytes: 0,
         usedBytes: 0,
-        lastUploadAt: null,
+        lastUploadAt: salLastUploadAt,
       },
       replicas: [{
         id: config.replicaId,

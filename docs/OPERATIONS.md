@@ -96,6 +96,19 @@ npm run build
 
 If prebuilt binaries are unavailable, install Visual Studio Build Tools with "Desktop development with C++".
 
+## Google Drive connection (Profile B)
+
+Set `storage.adapter` to `"null"` initially and configure `googleDrive` in `config.json`:
+
+- `clientId` — OAuth client ID from Google Cloud (Desktop app, redirect `http://localhost`).
+- `tokenPath` — path to the 0600 token file created by the connection flow.
+- `clientSecretFile` — optional file holding the client secret (plain text, or Google's downloaded installed-app JSON).
+- `redirectUri` — optional; defaults to `http://localhost:<port>/api/v1/drive/callback`.
+
+Open `/admin` → **Drive** → **Connect Google Drive**. Google shows a consent screen with `drive.appdata` scope and `access_type=offline`. The browser returns to the Hub loopback callback, which writes the token file. Then choose **Use Drive for backups** to set `storage.adapter=google-drive`. **Pause Drive backups** sets the adapter back to `"null"`. Existing `drive.file` tokens are not valid for `appDataFolder`; reconnect after upgrading.
+
+Token file must be mode `0600` on POSIX. The secret is never shown in the admin UI or logs. Revocation pauses sync; use the same Drive page to reconnect.
+
 ## Troubleshooting
 
 - `sc.exe query dbhub.exe` not RUNNING: `sc.exe queryex dbhub.exe`, check logs in `C:\ProgramData\DBHub\logs\hub-YYYY-MM-DD.log`.
@@ -104,7 +117,7 @@ If prebuilt binaries are unavailable, install Visual Studio Build Tools with "De
 - Bundles pending forever: parent not yet posted; after `pendingParentTimeoutMs` they quarantine as `missing_parent`.
 - Chain verify fails: use admin quarantine/detail, restore from backup. If a recovery point exists, `POST /api/v1/admin/recovery/rebuild` restores derived data from snapshot + post-snapshot bundles + closing pack + manifest. Do not edit DB manually except in a test copy.
 - New document numbers return `503 NUM-009`: replica health is CRITICAL. Review the plain-language Data Safety Score message in `/admin` before retrying.
-- Replica uploads stop with "Please reconnect your Google account to continue backup.": the Drive token was revoked. Sync is paused; no technical OAuth error is shown. A real one-tap reconnect flow needs configured Google OAuth credentials.
+- Replica uploads stop with "Please reconnect your Google account to continue backup.": the Drive token was revoked. Sync is paused; no technical OAuth error is shown. Reconnect from `/admin` → **Drive** after configuring the Google OAuth client.
 - `/api/v1/status` `dataSafety.level` is `WARNING`: normal operations continue, but a copy is behind or no recovery point has been saved. Take a snapshot via `POST /api/v1/admin/recovery/snapshot`.
 
 ## Crash / restart test

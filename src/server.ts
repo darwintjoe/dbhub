@@ -197,7 +197,7 @@ async function main() {
   });
 
   const healthService = new HealthService({ config, db, bundles, outbox, serverListening: () => Boolean(serverRef?.listening), onHealthStatus: (s) => { serviceState.healthStatus = s; }, serviceStatsProvider: () => ({ batchingLastErrorAt: batching.lastErrorAt, lastChainVerify: maintenance.lastVerify }) });
-  const overviewService = new OverviewService({ config, configService, healthService, bundles, devices, outbox, metricsSampler, backupService, tunnel, maintenance, replicaHealthProvider: () => replicaHealth.check() });
+  const overviewService = new OverviewService({ config, configService, healthService, bundles, devices, outbox, metricsSampler, backupService, tunnel, maintenance, replicaHealthProvider: () => replicaHealth.check(), storageAdapter });
 
   const mdns = new (await import("./services/mdns")).MdnsService({
     serial: config.replicaId,

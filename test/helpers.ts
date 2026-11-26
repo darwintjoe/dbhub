@@ -38,7 +38,7 @@ export function makeConfig(dataDir: string): Config {
     logDir: path.join(dataDir, "logs"),
     storage: { target: "null", folderPath: "", adapter: "null" },
     saas: { baseUrl: "", profile: "solo", hubOrigin: false, deviceTokenFile: "", timeoutMs: 10000 },
-    googleDrive: { clientId: "", tokenPath: "", scopes: ["https://www.googleapis.com/auth/drive.file"] },
+    googleDrive: { clientId: "", tokenPath: "", clientSecretFile: "", redirectUri: "", scopes: ["https://www.googleapis.com/auth/drive.appdata"] },
     limits: { maxBodyBytes: 5242880, ratePerMinutePerDevice: 1000, ratePerMinutePerIp: 1000, ratePerMinutePerAdmin: 1000 },
     quarantine: { pendingParentTimeoutMs: 1000 },
     publicUrl: "",
@@ -175,7 +175,7 @@ export function makeApp(ctx: TestCtx) {
   const stubTunnel = {
     getStatus: () => ({ status: "disabled", publicUrl: "", lastError: null, lastStartAt: null, restartCount: 0, pid: null }),
   };
-  const overviewService = new OverviewService({ config: ctx.config, configService, healthService, bundles: ctx.bundles, devices: ctx.devices, outbox: ctx.outbox, metricsSampler, backupService, tunnel: stubTunnel as any, maintenance, replicaHealthProvider: () => replicaHealth.check() });
+  const overviewService = new OverviewService({ config: ctx.config, configService, healthService, bundles: ctx.bundles, devices: ctx.devices, outbox: ctx.outbox, metricsSampler, backupService, tunnel: stubTunnel as any, maintenance, replicaHealthProvider: () => replicaHealth.check(), storageAdapter });
 
   const app = express();
   app.disable("x-powered-by");

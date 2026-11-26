@@ -24,7 +24,7 @@ import { NumberRelayService } from "./services/numbers/number-relay";
 import { OfflineNumberDelegationClient } from "./services/numbers/number-block-client";
 import { createStorageAdapter } from "./services/replica/storage-adapter";
 import { RecoveryService } from "./services/replica/recovery";
-import { ReplicaHealthService } from "./services/replica/replica-health";
+import { OverviewService } from "./services/overview";import { ReplicaHealthService } from "./services/replica/replica-health";
 import { pullRoutes } from "./http/routes/pull";
 import { manifestRoutes } from "./http/routes/manifest";
 import { quarantineRoutes } from "./http/routes/quarantine";
@@ -41,6 +41,8 @@ import { CloudflareTunnelProvider } from "./services/cloudflare-tunnel";
 import { MdnsService } from "./services/mdns";
 import { resolveEndpoints } from "./services/endpoints";
 import { CloudflareTunnelProvider as CTP } from "./services/cloudflare-tunnel";
+import { GoogleDriveOAuthService } from "./services/replica/google-drive-oauth";
+import { driveCallbackRoute, driveOAuthAdminRoutes } from "./http/routes/drive-oauth";
 
 function normalizeArgs(args: any[]): any {
   if (args.length === 1 && args[0] && typeof args[0] === "object") {
@@ -112,11 +114,38 @@ function ensureServices(ctx: any) {
   if (!ctx.tunnel) {
     ctx.tunnel = new CloudflareTunnelProvider({ config: ctx.config });
   }
+  if (!ctx.driveOAuth) {
+    const gd = ctx.config.googleDrive ?? {};
+    ctx.driveOAuth = new GoogleDriveOAuthService({
+      settings: {
+        clientId: gd.clientId ?? "",
+        tokenPath: gd.tokenPath ?? "",
+        clientSecretFile: gd.clientSecretFile ?? "",
+        redirectUri: gd.redirectUri ?? "",
+        port: ctx.config.port,
+      },
+    });
+  }
   if (!ctx.metricsSampler) {
     ctx.metricsSampler = { sample: async () => ({}), getHistory: () => ({}), subscribe: () => () => {} } as any;
   }
   if (!ctx.overviewService) {
-    ctx.overviewService = { getOverview: async () => ({}) } as any;
+    ctx.overviewService = new OverviewService({
+      config: ctx.config,
+      configService: ctx.configService,
+      healthService: ctx.healthService,
+      bundles: ctx.bundles,
+      devices: ctx.devices,
+      outbox: ctx.outbox,
+      metricsSampler: ctx.metricsSampler,
+      backupService: ctx.backupService,
+      tunnel: ctx.tunnel,
+      maintenance: ctx.maintenance,
+      replicaHealthProvider: () => ctx.replicaHealth.check(),
+      storageAdapter: ctx.storageAdapter,
+    });
+  } else if (!(ctx.overviewService as any).deps) {
+    // allow injection of storageAdapter into an existing service is not possible; leave as-is
   }
   if (!ctx.healthService) {
     ctx.healthService = { check: async () => ({ ok: true }) } as any;
@@ -175,6 +204,9 @@ export function createAdminApp(...args: any[]): any {
   };
 
   app.get("/healthz", (_req, res) => res.json({ ok: true, version: VERSION }));
+  // Google OAuth loopback callback. Google redirects here with a code; this
+  // route is intentionally unauthenticated but state-protected (PRD §13.2).
+  app.use("/api/v1/drive/callback", driveCallbackRoute(ctx.driveOAuth));
   app.get("/", (req, res) => {
     // redirect to /admin
     res.redirect("/admin");
@@ -236,6 +268,11 @@ export function createAdminApp(...args: any[]): any {
   // connectivity routes
   app.use("/api/v1/admin/connectivity", connectivityRoutes({
     config, configService: ctx.configService, tunnel: ctx.tunnel, audit: ctx.audit,
+  }));
+
+  // Google Drive one-time consent (admin protected)
+  app.use("/api/v1/admin/drive", driveOAuthAdminRoutes({
+    service: ctx.driveOAuth, configService: ctx.configService, audit: ctx.audit,
   }));
 
   app.use("/api/v1/admin/devices", devicesRoutes(config, ctx.devices, ctx.audit, ctx.bundles));

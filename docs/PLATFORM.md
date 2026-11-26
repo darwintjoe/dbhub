@@ -66,7 +66,7 @@ Windows equivalents (unchanged, from `src/platform/paths.ts`): config `%PROGRAMD
 
 - Core is portable: no `sc.exe`, `powershell`, `netsh`, or backslash paths in `src/`. OS-specific code stays in the existing allowed adapters.
 - Opt-in secrets live outside SQLite: `saas.deviceTokenFile` and `googleDrive.tokenPath` (both resolved relative to the config file). Both must be mode `0600` on POSIX.
-- `googleDrive.scopes` accepts only `https://www.googleapis.com/auth/drive.file`; any other scope is rejected at config parse time.
+- `googleDrive.scopes` accepts only `https://www.googleapis.com/auth/drive.appdata`; any other scope is rejected at config parse time.
 - `storage.adapter` selects `null` (default), `memory`, `local-folder`, or `google-drive`. Google Drive is opt-in and tested against a fake API only; no token is committed.
 
 ## Verification at this HEAD

@@ -110,4 +110,47 @@ describe("admin overview extended fields", () => {
       ctx.cleanup();
     }
   });
+
+  it("derives SAL state from a healthy Google Drive adapter", async () => {
+    const ctx = makeCtx();
+    try {
+      ctx.config.storage.adapter = "google-drive";
+      ctx.config.storage.target = "null";
+      ctx.storageAdapter = {
+        name: "google-drive",
+        healthCheck: async () => true,
+        driveStatus: () => ({ revoked: false, message: "Storage connection is working.", action: "None" }),
+      } as any;
+      const { app } = makeApp(ctx);
+      const r = await request(app).get("/api/v1/admin/overview").set("Authorization", "Bearer admin-token");
+      expect(r.status).toBe(200);
+      expect(r.body.replica.target).toBe("google-drive");
+      expect(r.body.replica.sal.connected).toBe(true);
+      expect(r.body.replica.sal.provider).toBe("Google Drive");
+      expect(r.body.replica.sal.health).toBe("Storage connection is working.");
+      expect(r.body.replica.health.level).not.toBe("CRITICAL");
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  it("marks a revoked Google Drive adapter as disconnected", async () => {
+    const ctx = makeCtx();
+    try {
+      ctx.config.storage.adapter = "google-drive";
+      ctx.storageAdapter = {
+        name: "google-drive",
+        healthCheck: async () => false,
+        driveStatus: () => ({ revoked: true, message: "Please reconnect your Google account to continue backup.", action: "Reconnect Google Drive" }),
+      } as any;
+      const { app } = makeApp(ctx);
+      const r = await request(app).get("/api/v1/admin/overview").set("Authorization", "Bearer admin-token");
+      expect(r.status).toBe(200);
+      expect(r.body.replica.sal.connected).toBe(false);
+      expect(r.body.replica.sal.health).toBe("Please reconnect your Google account to continue backup.");
+      expect(r.body.replica.health.level).toBe("CRITICAL");
+    } finally {
+      ctx.cleanup();
+    }
+  });
 });

@@ -17,6 +17,7 @@ import { mountLogs } from "./views/logs.js";
 import { mountMaintenance } from "./views/maintenance.js";
 import { mountConnect } from "./views/connect.js";
 import { mountNetwork } from "./views/network.js";
+import { mountDrive } from "./views/drive.js";
 import { mountSetup } from "./views/setup.js";
 
 const root = document.getElementById("app");
@@ -27,6 +28,7 @@ let currentRoute = location.hash || "#/overview";
 let sseController = null;
 let demoTimer = null;
 let lastSample = null;
+let lastOverview = null;
 let history = {};
 let connectionState = "offline";
 let lastUpdate = null;
@@ -151,7 +153,7 @@ function header() {
 
 function nav() {
   const n = dom.el("nav", { class: "nav", "aria-label": "Primary" });
-  const routes = ["overview", "monitoring", "devices", "quarantine", "config", "logs", "maintenance", "connect", "network"];
+  const routes = ["overview", "monitoring", "devices", "quarantine", "config", "logs", "maintenance", "connect", "network", "drive"];
   routes.forEach((r) => {
     const a = dom.el("a", { href: "#/" + r, text: r[0].toUpperCase() + r.slice(1) });
     if (currentRoute === "#/" + r) a.classList.add("active");
@@ -277,6 +279,9 @@ function handleFrame(frame) {
     lastUpdate = data?.sampledAt;
     if (history && data?.history) Object.assign(history, data.history);
   }
+  // Keep a cached overview payload so the Data Safety Score reflects chain,
+  // replica and replica-health state that the metrics stream does not carry.
+  refreshOverview();
   updateHeader();
   if (currentUpdate) currentUpdate(lastSample);
 }
@@ -296,12 +301,22 @@ function startDemo() {
 }
 
 let pollingTimer = null;
+function refreshOverview() {
+  if (isDemo()) return;
+  api("/api/v1/admin/overview").then((o) => {
+    if (!o) return;
+    lastOverview = o;
+    if (currentUpdate && lastSample) currentUpdate(lastSample);
+  }).catch(() => { /* ignore */ });
+}
+
 function startPolling() {
   if (isDemo() || pollingTimer) return;
   pollingTimer = setInterval(async () => {
     try {
       const snap = await api("/api/v1/admin/overview");
       lastSample = snap;
+      lastOverview = snap;
       lastUpdate = snap.sampledAt;
       // Polling has no SSE init frame, so seed/update history from the overview payload.
       if (snap && snap.history) Object.assign(history, snap.history);
@@ -327,7 +342,7 @@ function mountRoute(route) {
   currentUpdate = null;
   const ctx = {
     api, lastSample, history, showError, clearError, setCsrfToken, boot,
-    charts, dom, format, status, score: computeDataSafetyScore, toast: dom.toast,
+    charts, dom, format, status, score: (s) => computeDataSafetyScore(lastOverview || s), toast: dom.toast,
     isDemo: isDemo(), scenario: demoScenario(),
   };
   if (route === "setup") currentUpdate = mountView("setup", main, ctx);
@@ -340,6 +355,7 @@ function mountRoute(route) {
   else if (route === "config") currentUpdate = mountView("config", main, ctx);
   else if (route === "logs") currentUpdate = mountView("logs", main, ctx);
   else if (route === "maintenance") currentUpdate = mountView("maintenance", main, ctx);
+  else if (route === "drive") currentUpdate = mountView("drive", main, ctx);
   if (currentUpdate && lastSample) currentUpdate(lastSample);
 }
 
@@ -347,7 +363,7 @@ const VIEW_MOUNT = {
   overview: mountOverview, monitoring: mountMonitoring, devices: mountDevices,
   quarantine: mountQuarantine, config: mountConfig, logs: mountLogs,
   maintenance: mountMaintenance, connect: mountConnect, network: mountNetwork,
-  setup: mountSetup,
+  drive: mountDrive, setup: mountSetup,
 };
 function mountView(name, main, ctx) {
   const fn = VIEW_MOUNT[name];
@@ -371,7 +387,7 @@ function renderShell() {
     mountRoute("setup");
     return;
   }
-  const known = ["overview", "monitoring", "devices", "quarantine", "config", "logs", "maintenance", "connect", "network"];
+  const known = ["overview", "monitoring", "devices", "quarantine", "config", "logs", "maintenance", "connect", "network", "drive"];
   if (!known.includes(view)) view = "overview";
   root.appendChild(header());
   root.appendChild(nav());

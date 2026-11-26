@@ -11,7 +11,7 @@ Status legend: **closed** = implemented and verified in this repo; **partial** =
 | §11 | Quarantine lifecycle | closed | Pre-existing lifecycle preserved; plain-language surfacing in admin UI. |
 | §12 | Tenancy / identity | open | Supabase auth and RLS live on the SaaS side; Hub verifies device tokens only. |
 | §13, §14.3–§14.4 | Storage adapter / SAL | closed | `StorageAdapter` seam (`64cb9e2`) with memory/local-folder/null adapters and opt-in Google Drive adapter (`3ef15fd`). |
-| §13, §14.4 | Google Drive adapter code | closed | drive.file scope only, appDataFolder, PRD object names, 0600 token file, silent refresh, revocation pause, serialized calls, backoff. **Fake API tests only.** |
+| §13, §14.4 | Google Drive adapter code | closed | drive.appdata scope (PRD's earlier `drive.file` wording superseded 2026-11-26; appDataFolder requires drive.appdata), appDataFolder, PRD object names, 0600 token file, silent refresh, revocation pause, serialized calls, backoff. **Fake API tests only.** |
 | §13.3 | Token revocation UX | partial | Sync pauses; plain reconnect message/action surfaced via replica health and admin UI. One-tap reconnect flow needs live OAuth. |
 | §15 | SaaS sequencer | partial | Metadata-only POST `/sync/sequence` client with idempotency key and device-token boundary (`15ea3b2`). No live SaaS credentials used. |
 | §15.3 | "Push to Google Drive" contradiction | closed | Upload happens before sequencing; sequencer request contains metadata only, never payload (wire-level test). |

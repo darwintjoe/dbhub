@@ -121,7 +121,7 @@ Good/warning/critical levels come from chain verification, adapter health, manif
 
 ## Google Drive adapter
 
-Opt-in via `storage.adapter=google-drive`. Uses drive.file scope only, `appDataFolder`, object names `b-<seq padded 10>-<id>.json`, `snap-*`, `close-YYYY-MM.json`, `manifest-<replicaId>.json`. Token file is mode `0600`; refresh is silent; revocation pauses sync with a plain reconnect message. Calls are serialized per adapter (one company) and retried with exponential backoff. Tests use a fake Google API only — no real OAuth flow or token.
+Opt-in via `storage.adapter=google-drive`. Uses drive.appdata scope only, `appDataFolder`, object names `b-<seq padded 10>-<id>.json`, `snap-*`, `close-YYYY-MM.json`, `manifest-<replicaId>.json`. Token file is mode `0600`; refresh is silent; revocation pauses sync with a plain reconnect message. Calls are serialized per adapter (one company) and retried with exponential backoff. Tests use a fake Google API only — no real OAuth flow or token.
 
 ## SaaS boundary
 

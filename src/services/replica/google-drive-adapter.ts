@@ -3,9 +3,10 @@ import { Readable } from "node:stream";
 import { google, type drive_v3 } from "googleapis";
 import { StorageObjectNotFoundError, type PausableStorageAdapter, type StorageObjectRef } from "./storage-adapter";
 
-/** PRD §13: drive.file only, appDataFolder only. No other scope is accepted. */
-export const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-export const APP_DATA_FOLDER = "appDataFolder";
+/** PRD §13 (superseded 2026-11-26): drive.appdata only, appDataFolder only. No other scope is accepted. */
+export const DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
+/** Backwards-compatible alias; the canonical scope is now drive.appdata. */
+export const DRIVE_FILE_SCOPE = DRIVE_APPDATA_SCOPE;export const APP_DATA_FOLDER = "appDataFolder";
 const RECONNECT_MESSAGE = "Please reconnect your Google account to continue backup.";
 
 export class GoogleDriveRevokedError extends Error {
@@ -63,13 +64,13 @@ export interface GoogleDriveApi {
   refreshAccessToken(): Promise<TokenSet>;
 }
 
-class GoogleApiClient implements GoogleDriveApi {
+export class GoogleApiClient implements GoogleDriveApi {
   private readonly oauth: InstanceType<typeof google.auth.OAuth2>;
   private readonly drive: drive_v3.Drive;
 
   constructor(clientId: string, tokens: TokenSet) {
-    // Scope allowlist is enforced by the adapter constructor; the token was
-    // issued with drive.file only, so no broader scope is ever requested here.
+    // Scope allowlist is enforced by the adapter constructor; the token is
+    // issued with drive.appdata only, so no broader scope is ever requested here.
     this.oauth = new google.auth.OAuth2({ clientId });
     this.oauth.setCredentials(tokens as any);
     this.drive = google.drive({ version: "v3", auth: this.oauth });
@@ -175,6 +176,11 @@ export interface GoogleDriveAdapterOptions {
   tokenStore: GoogleTokenStore;
   scopes?: string[] | undefined;
   api?: GoogleDriveApi | undefined;
+  /** Seam for constructing the real Google API client lazily (defaults to GoogleApiClient). */
+  apiFactory?: ((clientId: string, tokens: TokenSet) => GoogleDriveApi) | undefined;
+  createApi?: ((clientId: string, tokens: TokenSet) => GoogleDriveApi) | undefined;
+  apiCreator?: ((clientId: string, tokens: TokenSet) => GoogleDriveApi) | undefined;
+  googleApiFactory?: ((clientId: string, tokens: TokenSet) => GoogleDriveApi) | undefined;
   baseDelayMs?: number | undefined;
   maxAttempts?: number | undefined;
   maxDelayMs?: number | undefined;
@@ -187,6 +193,9 @@ export interface GoogleDriveAdapterOptions {
  */
 export class GoogleDriveAdapter implements PausableStorageAdapter {
   readonly name = "google-drive";
+  /** Default seam used to construct a real Google API client lazily. Tests may override. */
+  static apiFactory: (clientId: string, tokens: TokenSet) => GoogleDriveApi = (clientId, tokens) =>
+    new GoogleApiClient(clientId, tokens);
   private readonly clientId: string;
   private readonly replicaId: string;
   private readonly tokenStore: GoogleTokenStore;
@@ -194,6 +203,7 @@ export class GoogleDriveAdapter implements PausableStorageAdapter {
   private readonly maxAttempts: number;
   private readonly maxDelayMs: number;
   private readonly sleep: (ms: number) => Promise<void>;
+  private readonly constructApi: (clientId: string, tokens: TokenSet) => GoogleDriveApi;
   private api: GoogleDriveApi | null;
   private tokens: TokenSet = {};
   private queue: Promise<unknown> = Promise.resolve();
@@ -204,12 +214,14 @@ export class GoogleDriveAdapter implements PausableStorageAdapter {
     this.replicaId = opts.replicaId;
     this.tokenStore = opts.tokenStore;
     this.api = opts.api ?? null;
+    this.constructApi =
+      opts.apiFactory ?? opts.createApi ?? opts.apiCreator ?? opts.googleApiFactory ?? GoogleDriveAdapter.apiFactory;
     this.baseDelayMs = opts.baseDelayMs ?? 1000;
     this.maxAttempts = opts.maxAttempts ?? 5;
     this.maxDelayMs = opts.maxDelayMs ?? 30_000;
     this.sleep = opts.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
-    for (const scope of opts.scopes ?? [DRIVE_FILE_SCOPE]) {
-      if (scope !== DRIVE_FILE_SCOPE) throw new Error("DRIVE-SCOPE: drive.file is the only allowed scope.");
+    for (const scope of opts.scopes ?? [DRIVE_APPDATA_SCOPE]) {
+      if (scope !== DRIVE_APPDATA_SCOPE) throw new Error("DRIVE-SCOPE: drive.appdata is the only allowed scope.");
     }
   }
 
@@ -258,6 +270,9 @@ export class GoogleDriveAdapter implements PausableStorageAdapter {
 
   private async ensureToken(): Promise<void> {
     const tokens = await this.tokenStore.read();
+    if (!this.api) {
+      this.api = this.constructApi(this.clientId, tokens);
+    }
     if (tokens.expiry_date && tokens.expiry_date <= Date.now() + 60_000) {
       const refreshed = await this.serialize(() => this.withRetry(() => this.getApi().refreshAccessToken()));
       const next = { ...tokens, ...refreshed };
@@ -280,10 +295,6 @@ export class GoogleDriveAdapter implements PausableStorageAdapter {
   }
 
   async connect(_auth: unknown): Promise<void> {
-    if (!this.api) {
-      const tokens = await this.tokenStore.read();
-      this.api = new GoogleApiClient(this.clientId, tokens);
-    }
     await this.ensureToken();
   }
 
