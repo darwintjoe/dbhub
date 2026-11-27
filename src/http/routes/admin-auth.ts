@@ -93,7 +93,6 @@ export function adminAuthRoutes(deps: AdminAuthDeps) {
       code: z.string().min(1),
       email: z.string().email(),
       companyName: z.string().min(1),
-      timezone: z.string().min(1),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) throw new ApiError(400, "AUTH-001", "Invalid setup payload.", { details: parsed.error.flatten() });
@@ -132,7 +131,6 @@ export function adminAuthRoutes(deps: AdminAuthDeps) {
     const email = normalizeEmail(parsed.data.email);
     db.prepare("INSERT INTO admin_credentials (id, email, updated_at) VALUES (1,?,?)").run(email, now);
     db.prepare("INSERT OR REPLACE INTO app_state (key, value, updated_at) VALUES (?,?,?)").run("company.name", parsed.data.companyName, now);
-    db.prepare("INSERT OR REPLACE INTO app_state (key, value, updated_at) VALUES (?,?,?)").run("timezone", parsed.data.timezone, now);
     db.prepare("DELETE FROM app_state WHERE key='setup.code_hash'").run();
     db.prepare("DELETE FROM app_state WHERE key='setup.code_created_at'").run();
     db.prepare("DELETE FROM app_state WHERE key='setup.code_expires_at'").run();

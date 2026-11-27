@@ -10,7 +10,7 @@ export function mountSetup(main, ctx) {
   wrap.appendChild(cardEl);
   main.appendChild(wrap);
 
-  const state = { company: "", timezone: "UTC", email: "", code: "" };
+  const state = { company: "", email: "", code: "" };
 
   function labelInput(label, type, value, onChange) {
     const input = el("input", { type, value: value || "" });
@@ -21,7 +21,6 @@ export function mountSetup(main, ctx) {
   function renderIdentity() {
     step.replaceChildren(
       labelInput("Company name", "text", state.company, (v) => { state.company = v; }),
-      labelInput("Timezone", "text", state.timezone, (v) => { state.timezone = v; }),
       el("div", { class: "row" }, [actionButton("Next", renderEmail, { primary: true })]),
     );
   }
@@ -52,7 +51,7 @@ export function mountSetup(main, ctx) {
         method: "POST",
         body: JSON.stringify({
           code: state.code, email: state.email,
-          companyName: state.company, timezone: state.timezone,
+          companyName: state.company,
         }),
       });
       if (data.csrfToken) ctx.setCsrfToken?.(data.csrfToken);

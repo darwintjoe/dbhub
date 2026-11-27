@@ -347,6 +347,12 @@ CREATE INDEX IF NOT EXISTS idx_admin_otps_email ON admin_otps(email);
       }
     },
   },
+  {
+    version: 8,
+    up: (db) => {
+      db.prepare("DELETE FROM app_state WHERE key='timezone'").run();
+    },
+  },
 ];
 
 export function runMigrations(db: Database.Database): void {

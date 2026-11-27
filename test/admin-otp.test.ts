@@ -29,7 +29,7 @@ describe("admin otp", () => {
     const ctx = makeCtx();
     const app = createAdminApp(ctx) as any;
     const { email } = setupAdmin(ctx);
-    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme", timezone: "UTC" });
+    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme" });
     const res = await request(app).post("/api/v1/admin/auth/otp/request").send({ email });
     expect(res.status).toBe(200);
     expect(res.body.ok).toBe(true);
@@ -43,7 +43,7 @@ describe("admin otp", () => {
     const app = createAdminApp(ctx) as any;
     const email = "admin@example.com";
     setupAdmin(ctx, email);
-    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme", timezone: "UTC" });
+    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme" });
     const res = await request(app).post("/api/v1/admin/auth/otp/request").send({ email });
     expect(res.status).toBe(200);
     expect(res.body.ok).toBe(true);
@@ -57,7 +57,7 @@ describe("admin otp", () => {
     const app = createAdminApp(ctx) as any;
     const email = "admin@example.com";
     setupAdmin(ctx, email);
-    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme", timezone: "UTC" });
+    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme" });
 
     const reqRes = await request(app).post("/api/v1/admin/auth/otp/request").send({ email });
     const otp = reqRes.body.devOtp;
@@ -79,7 +79,7 @@ describe("admin otp", () => {
     const app = createAdminApp(ctx) as any;
     const email = "admin@example.com";
     setupAdmin(ctx, email);
-    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme", timezone: "UTC" });
+    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme" });
     await request(app).post("/api/v1/admin/auth/otp/request").send({ email });
     const res = await request(app).post("/api/v1/admin/auth/otp/verify").send({ email, code: "000000" });
     expect(res.status).not.toBe(200);
@@ -92,7 +92,7 @@ describe("admin otp", () => {
     const app = createAdminApp(ctx) as any;
     const email = "admin@example.com";
     setupAdmin(ctx, email);
-    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme", timezone: "UTC" });
+    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme" });
     const reqRes = await request(app).post("/api/v1/admin/auth/otp/request").send({ email });
     const otp = reqRes.body.devOtp;
     // expire it
@@ -108,7 +108,7 @@ describe("admin otp", () => {
     const app = createAdminApp(ctx) as any;
     const email = "admin@example.com";
     setupAdmin(ctx, email);
-    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme", timezone: "UTC" });
+    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme" });
     await request(app).post("/api/v1/admin/auth/otp/request").send({ email });
     for (let i = 0; i < 5; i++) {
       await request(app).post("/api/v1/admin/auth/otp/verify").send({ email, code: "000000" });
@@ -124,7 +124,7 @@ describe("admin otp", () => {
     const app = createAdminApp(ctx) as any;
     const email = "admin@example.com";
     setupAdmin(ctx, email);
-    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme", timezone: "UTC" });
+    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme" });
     const reqRes = await request(app).post("/api/v1/admin/auth/otp/request").send({ email });
     const otp = reqRes.body.devOtp;
     const first = await request(app).post("/api/v1/admin/auth/otp/verify").send({ email, code: otp });
@@ -140,7 +140,7 @@ describe("admin otp", () => {
     const app = createAdminApp(ctx) as any;
     const email = "admin@example.com";
     setupAdmin(ctx, email);
-    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme", timezone: "UTC" });
+    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme" });
     const first = await request(app).post("/api/v1/admin/auth/otp/request").send({ email });
     expect(first.status).toBe(200);
     const second = await request(app).post("/api/v1/admin/auth/otp/request").send({ email });
@@ -166,7 +166,7 @@ describe("admin otp", () => {
     const app = createAdminApp(ctx) as any;
     const emailMixed = "Admin@Example.com";
     setupAdmin(ctx, emailMixed);
-    const setupRes = await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email: emailMixed, companyName: "Acme", timezone: "UTC" });
+    const setupRes = await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email: emailMixed, companyName: "Acme" });
     expect(setupRes.status).toBe(201);
 
     const reqRes = await request(app).post("/api/v1/admin/auth/otp/request").send({ email: "admin@example.com" });
@@ -189,7 +189,7 @@ describe("admin otp", () => {
     const app = createAdminApp(ctx) as any;
     const email = "admin@example.com";
     setupAdmin(ctx, email);
-    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme", timezone: "UTC" });
+    await request(app).post("/api/v1/admin/setup").send({ code: "AAAAAAAA-AAAAAAAA-AAAAAAAA-AAAAAAAA", email, companyName: "Acme" });
 
     // stale row outside the 10-minute window
     const oldCreated = new Date(Date.now() - 20 * 60 * 1000).toISOString();

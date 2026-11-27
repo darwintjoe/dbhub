@@ -18,7 +18,7 @@ describe("appliance wan approval", () => {
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_hash", sha256Hex(code), now);
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_expires_at", exp, now);
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_attempts", "0", now);
-    const setupRes = await request(app).post("/api/v1/admin/setup").send({ code, email: "admin@example.com", companyName: "Acme", timezone: "UTC" });
+    const setupRes = await request(app).post("/api/v1/admin/setup").send({ code, email: "admin@example.com", companyName: "Acme" });
     const cookie = setupRes.headers["set-cookie"]?.[0];
     const csrf = setupRes.body.csrfToken;
 

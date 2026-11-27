@@ -24,7 +24,7 @@ describe("appliance smoke", () => {
 
     // setup
     const setupRes = await request(app).post("/api/v1/admin/setup").send({
-      code, email: "admin@example.com", companyName: "Acme", timezone: "UTC",
+      code, email: "admin@example.com", companyName: "Acme",
     }).set("X-Forwarded-For", "127.0.0.1");
     console.log("SETUP", setupRes.status, setupRes.body);
     expect(setupRes.status).toBe(201);

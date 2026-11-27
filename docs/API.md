@@ -188,7 +188,7 @@ Read-only HTML. No payloads or tokens displayed.
 ## Appliance endpoints (additive)
 
 ### Setup and session
-- `POST /api/v1/admin/setup` `{code,email,companyName,timezone}` (LAN/private IP only, one-time code)
+- `POST /api/v1/admin/setup` `{code,email,companyName}` (LAN/private IP only, one-time code)
 - `POST /api/v1/admin/auth/otp/request` `{email}` -> `{ok:true}` (plus `devOtp` when `DBHUB_OTP_ECHO=1`)
 - `POST /api/v1/admin/auth/otp/verify` `{email,code}` -> `{authenticated,csrfToken,expiresAt}` (sets `dbhub_admin` cookie)
 - `GET /api/v1/admin/session` -> `{authenticated, setupRequired, csrfToken}`
