@@ -10,8 +10,6 @@ import { sha256Hex } from "../../domain/hashing";
 import { parseCookies, ADMIN_COOKIE } from "../admin-session";
 import { DEV_CSRF_TOKEN, isDevNoAuth } from "../dev-no-auth";
 import {
-  hashPassword,
-  verifyPassword,
   createAdminSession,
   setAdminCookie,
   clearAdminCookie,
@@ -23,6 +21,44 @@ export interface AdminAuthDeps {
   config: Config;
   db: any;
   audit?: AuditRepo;
+}
+
+const OTP_TTL_MS = 5 * 60 * 1000;
+const MAX_ATTEMPTS = 5;
+const RESEND_COOLDOWN_MS = 60 * 1000;
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const PER_EMAIL_LIMIT = 5;
+const PER_IP_LIMIT = 10;
+
+const ipRequestTimes = new Map<string, number[]>();
+
+export function resetOtpRateLimitState(): void {
+  ipRequestTimes.clear();
+}
+
+function isOtpEchoEnabled(): boolean {
+  const raw = process.env.DBHUB_OTP_ECHO;
+  if (raw === undefined) return false;
+  return ["1", "true", "yes", "on"].includes(raw.trim().toLowerCase());
+}
+
+function generateOtpCode(): string {
+  return crypto.randomInt(0, 1000000).toString().padStart(6, "0");
+}
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function checkIpRate(ip: string): void {
+  const now = Date.now();
+  const arr = ipRequestTimes.get(ip) ?? [];
+  const recent = arr.filter((t) => now - t < RATE_WINDOW_MS);
+  if (recent.length >= PER_IP_LIMIT) {
+    throw new ApiError(429, "AUTH-001", "Too many requests. Try again later.");
+  }
+  recent.push(now);
+  ipRequestTimes.set(ip, recent);
 }
 
 export function adminAuthRoutes(deps: AdminAuthDeps) {
@@ -55,7 +91,7 @@ export function adminAuthRoutes(deps: AdminAuthDeps) {
     if (setupComplete()) throw new ApiError(409, "AUTH-001", "Setup already complete.");
     const schema = z.object({
       code: z.string().min(1),
-      password: z.string().min(8),
+      email: z.string().email(),
       companyName: z.string().min(1),
       timezone: z.string().min(1),
     });
@@ -93,15 +129,8 @@ export function adminAuthRoutes(deps: AdminAuthDeps) {
     }
 
     const now = new Date().toISOString();
-    const passwordHash = hashPassword(parsed.data.password);
-    const recoveryCode = `rc_${crypto.randomBytes(16).toString("hex")}`;
-    const recoveryHash = crypto.createHash("sha256").update(recoveryCode, "utf8").digest("hex");
-
-    db.prepare("INSERT INTO admin_credentials (id, password_hash, recovery_hash, updated_at) VALUES (1,?,?,?)").run(
-      passwordHash,
-      recoveryHash,
-      now,
-    );
+    const email = normalizeEmail(parsed.data.email);
+    db.prepare("INSERT INTO admin_credentials (id, email, updated_at) VALUES (1,?,?)").run(email, now);
     db.prepare("INSERT OR REPLACE INTO app_state (key, value, updated_at) VALUES (?,?,?)").run("company.name", parsed.data.companyName, now);
     db.prepare("INSERT OR REPLACE INTO app_state (key, value, updated_at) VALUES (?,?,?)").run("timezone", parsed.data.timezone, now);
     db.prepare("DELETE FROM app_state WHERE key='setup.code_hash'").run();
@@ -111,12 +140,11 @@ export function adminAuthRoutes(deps: AdminAuthDeps) {
 
     const session = createAdminSession(db, { ip: req.ip ?? undefined, userAgent: req.get("user-agent") ?? undefined });
     setAdminCookie(res, req, session.token);
-    audit?.log(now, "admin", "setup.completed", { ip, companyName: parsed.data.companyName });
+    audit?.log(now, "admin", "setup.completed", { ip, companyName: parsed.data.companyName, email });
 
     res.status(201).json({
       authenticated: true,
       csrfToken: session.csrfToken,
-      recoveryCode,
     });
   }));
 
@@ -130,24 +158,10 @@ export function adminAuthRoutes(deps: AdminAuthDeps) {
       });
       return;
     }
-    const ip = req.ip || "unknown";
-    checkLockout(ip);
-    const schema = z.object({ password: z.string().min(1) });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) throw new ApiError(400, "AUTH-001", "Invalid login payload.");
-
-    const cred = db.prepare("SELECT password_hash FROM admin_credentials WHERE id=1").get() as { password_hash: string } | undefined;
+    // Password login removed; admin auth uses email OTP.
+    const cred = db.prepare("SELECT 1 FROM admin_credentials WHERE id=1").get();
     if (!cred) throw new ApiError(409, "AUTH-001", "Setup required.");
-
-    if (!verifyPassword(parsed.data.password, cred.password_hash)) {
-      recordFailure(ip);
-      audit?.log(new Date().toISOString(), "admin", "login.failed", { ip });
-      throw new ApiError(401, "AUTH-001", "Invalid password.");
-    }
-    const session = createAdminSession(db, { ip, userAgent: req.get("user-agent") ?? undefined });
-    setAdminCookie(res, req, session.token);
-    audit?.log(new Date().toISOString(), "admin", "login.success", { ip });
-    res.json({ authenticated: true, csrfToken: session.csrfToken, expiresAt: session.expiresAt });
+    throw new ApiError(401, "AUTH-001", "Password login is disabled. Use email OTP.");
   }));
 
   router.get("/session", asyncHandler(async (req: Request, res: Response) => {
@@ -175,6 +189,101 @@ export function adminAuthRoutes(deps: AdminAuthDeps) {
     clearAdminCookie(res);
     audit?.log(new Date().toISOString(), "admin", "logout", { ip: req.ip });
     res.json({ ok: true });
+  }));
+
+  // OTP request
+  router.post("/auth/otp/request", asyncHandler(async (req: Request, res: Response) => {
+    const schema = z.object({ email: z.string().email() });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) throw new ApiError(400, "AUTH-001", "Invalid request.");
+    const email = normalizeEmail(parsed.data.email);
+    const ip = (req.ip || "").replace(/^::ffff:/, "");
+
+    checkIpRate(ip);
+
+    // prune stale rows outside the rate window
+    const since = new Date(Date.now() - RATE_WINDOW_MS).toISOString();
+    db.prepare("DELETE FROM admin_otps WHERE created_at < ?").run(since);
+
+    // per-email cap
+    const emailCount = (db.prepare("SELECT COUNT(*) AS c FROM admin_otps WHERE email=? AND created_at>?").get(email, since) as { c: number }).c;
+    if (emailCount >= PER_EMAIL_LIMIT) {
+      throw new ApiError(429, "AUTH-001", "Too many requests. Try again later.");
+    }
+
+    // resend cooldown
+    const last = db.prepare("SELECT created_at FROM admin_otps WHERE email=? ORDER BY created_at DESC LIMIT 1").get(email) as { created_at: string } | undefined;
+    if (last && Date.now() - Date.parse(last.created_at) < RESEND_COOLDOWN_MS) {
+      throw new ApiError(429, "AUTH-001", "Please wait before requesting another code.");
+    }
+
+    const code = generateOtpCode();
+    const codeHash = sha256Hex(code);
+    const now = new Date().toISOString();
+    const expires = new Date(Date.now() + OTP_TTL_MS).toISOString();
+    db.prepare("INSERT INTO admin_otps (email, code_hash, expires_at, attempts, created_at) VALUES (?,?,?,?,?)").run(email, codeHash, expires, 0, now);
+
+    const body: { ok: true; devOtp?: string } = { ok: true };
+    if (isOtpEchoEnabled()) body.devOtp = code;
+    res.json(body);
+  }));
+
+  // OTP verify
+  router.post("/auth/otp/verify", asyncHandler(async (req: Request, res: Response) => {
+    const schema = z.object({ email: z.string().email(), code: z.string().min(1) });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) throw new ApiError(400, "AUTH-001", "Invalid request.");
+    const email = normalizeEmail(parsed.data.email);
+    const code = parsed.data.code;
+    const ip = (req.ip || "").replace(/^::ffff:/, "");
+
+    checkIpRate(ip);
+    checkLockout(ip);
+
+    const otp = db.prepare("SELECT * FROM admin_otps WHERE email=? AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1").get(email) as
+      | { id: number; code_hash: string; expires_at: string; attempts: number }
+      | undefined;
+    if (!otp) {
+      recordFailure(ip);
+      throw new ApiError(401, "AUTH-001", "Invalid or expired code.");
+    }
+    if (otp.attempts >= MAX_ATTEMPTS) {
+      throw new ApiError(429, "AUTH-001", "Too many failed attempts. Try again later.");
+    }
+    if (Date.now() > Date.parse(otp.expires_at)) {
+      db.prepare("UPDATE admin_otps SET consumed_at=? WHERE id=?").run(new Date().toISOString(), otp.id);
+      recordFailure(ip);
+      throw new ApiError(401, "AUTH-001", "Invalid or expired code.");
+    }
+
+    const providedHash = sha256Hex(code);
+    let match = false;
+    try {
+      match = crypto.timingSafeEqual(Buffer.from(providedHash, "hex"), Buffer.from(otp.code_hash, "hex"));
+    } catch {
+      match = false;
+    }
+
+    if (!match) {
+      db.prepare("UPDATE admin_otps SET attempts=attempts+1 WHERE id=?").run(otp.id);
+      recordFailure(ip);
+      audit?.log(new Date().toISOString(), "admin", "otp.verify_failed", { ip, email });
+      throw new ApiError(401, "AUTH-001", "Invalid or expired code.");
+    }
+
+    // code correct; ensure this is the configured admin email
+    const cred = db.prepare("SELECT email FROM admin_credentials WHERE id=1").get() as { email: string } | undefined;
+    db.prepare("UPDATE admin_otps SET consumed_at=? WHERE id=?").run(new Date().toISOString(), otp.id);
+    if (!cred || normalizeEmail(cred.email) !== email) {
+      recordFailure(ip);
+      audit?.log(new Date().toISOString(), "admin", "otp.verify_failed", { ip, email });
+      throw new ApiError(401, "AUTH-001", "Invalid or expired code.");
+    }
+
+    const session = createAdminSession(db, { ip: req.ip ?? undefined, userAgent: req.get("user-agent") ?? undefined });
+    setAdminCookie(res, req, session.token);
+    audit?.log(new Date().toISOString(), "admin", "login.success", { ip, email });
+    res.json({ authenticated: true, csrfToken: session.csrfToken, expiresAt: session.expiresAt });
   }));
 
   return router;

@@ -9,7 +9,7 @@ Status legend: **closed** = implemented and verified in this repo; **partial** =
 | §9 | Official numbering | partial | Hub-side delegated block relay closed (`b89c60f`); gapless/no-reuse/void/abandon/quota/offline-exhaustion covered by tests. Device-side W3 work is the other track. |
 | §10.3 / §10.8 | Profile B enforcement / no direct fallback | partial | `hub_origin` enforced at `/sync/sequence` by sequencer client; direct device→Drive fallback resolved as queue-not-direct. Live SaaS not exercised. |
 | §11 | Quarantine lifecycle | closed | Pre-existing lifecycle preserved; plain-language surfacing in admin UI. |
-| §12 | Tenancy / identity | open | Supabase auth and RLS live on the SaaS side; Hub verifies device tokens only. |
+| §12 | Tenancy / identity | partial | Supabase auth and RLS live on the SaaS side; Hub verifies device tokens only. Hub admin auth now uses email OTP (no password/recovery code); echo-only delivery for testing. |
 | §13, §14.3–§14.4 | Storage adapter / SAL | closed | `StorageAdapter` seam (`64cb9e2`) with memory/local-folder/null adapters and opt-in Google Drive adapter (`3ef15fd`). |
 | §13, §14.4 | Google Drive adapter code | closed | drive.appdata scope (PRD's earlier `drive.file` wording superseded 2026-11-26; appDataFolder requires drive.appdata), appDataFolder, PRD object names, 0600 token file, silent refresh, revocation pause, serialized calls, backoff. **Fake API tests only.** |
 | §13.3 | Token revocation UX | partial | Sync pauses; plain reconnect message/action surfaced via replica health and admin UI. One-tap reconnect flow needs live OAuth. |

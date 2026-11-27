@@ -15,7 +15,7 @@ describe("setup code", () => {
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_hash", sha256Hex(code), now);
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_expires_at", exp, now);
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_attempts", "0", now);
-    const res = await request(app).post("/api/v1/admin/setup").send({ code: "BBBBBBBB-BBBBBBBB-BBBBBBBB-BBBBBBBB", password: "password123", companyName: "Acme", timezone: "UTC" });
+    const res = await request(app).post("/api/v1/admin/setup").send({ code: "BBBBBBBB-BBBBBBBB-BBBBBBBB-BBBBBBBB", email: "admin@example.com", companyName: "Acme", timezone: "UTC" });
     expect(res.status).toBe(400);
     const attempts = ctx.db.prepare("SELECT value FROM app_state WHERE key='setup.code_attempts'").get() as { value: string };
     expect(Number(attempts.value)).toBe(1);
@@ -31,7 +31,7 @@ describe("setup code", () => {
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_hash", sha256Hex(code), now);
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_expires_at", exp, now);
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_attempts", "0", now);
-    const res = await request(app).post("/api/v1/admin/setup").send({ code, password: "password123", companyName: "Acme", timezone: "UTC" });
+    const res = await request(app).post("/api/v1/admin/setup").send({ code, email: "admin@example.com", companyName: "Acme", timezone: "UTC" });
     expect(res.status).toBe(400);
     expect(res.body.error.message).toContain("expired");
     ctx.cleanup();
@@ -46,7 +46,7 @@ describe("setup code", () => {
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_hash", sha256Hex(code), now);
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_expires_at", exp, now);
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_attempts", "10", now);
-    const res = await request(app).post("/api/v1/admin/setup").send({ code, password: "password123", companyName: "Acme", timezone: "UTC" });
+    const res = await request(app).post("/api/v1/admin/setup").send({ code, email: "admin@example.com", companyName: "Acme", timezone: "UTC" });
     expect(res.status).toBe(429);
     ctx.cleanup();
   });
@@ -60,13 +60,13 @@ describe("setup code", () => {
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_hash", sha256Hex(code), now);
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_expires_at", exp, now);
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_attempts", "0", now);
-    const first = await request(app).post("/api/v1/admin/setup").send({ code, password: "password123", companyName: "Acme", timezone: "UTC" });
+    const first = await request(app).post("/api/v1/admin/setup").send({ code, email: "admin@example.com", companyName: "Acme", timezone: "UTC" });
     expect(first.status).toBe(201);
     // re-add code to simulate old code
     ctx.db.prepare("INSERT OR REPLACE INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_hash", sha256Hex(code), now);
     ctx.db.prepare("INSERT OR REPLACE INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_expires_at", exp, now);
     ctx.db.prepare("INSERT OR REPLACE INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_attempts", "0", now);
-    const second = await request(app).post("/api/v1/admin/setup").send({ code, password: "password123", companyName: "Acme", timezone: "UTC" });
+    const second = await request(app).post("/api/v1/admin/setup").send({ code, email: "admin@example.com", companyName: "Acme", timezone: "UTC" });
     expect(second.status).toBe(409);
     ctx.cleanup();
   });
@@ -105,7 +105,7 @@ describe("setup code", () => {
       return true;
     }) as any;
     try {
-      const res = await request(app).post("/api/v1/admin/setup").send({ code, password: "password123", companyName: "Acme", timezone: "UTC" });
+      const res = await request(app).post("/api/v1/admin/setup").send({ code, email: "admin@example.com", companyName: "Acme", timezone: "UTC" });
       expect(res.status).toBe(201);
     } finally {
       process.stdout.write = originalWrite;
@@ -124,7 +124,7 @@ describe("setup code", () => {
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_hash", sha256Hex(code), now);
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_expires_at", exp, now);
     ctx.db.prepare("INSERT INTO app_state (key,value,updated_at) VALUES (?,?,?)").run("setup.code_attempts", "0", now);
-    const res = await request(app).post("/api/v1/admin/setup").send({ code: "aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa", password: "password123", companyName: "Acme", timezone: "UTC" });
+    const res = await request(app).post("/api/v1/admin/setup").send({ code: "aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa", email: "admin@example.com", companyName: "Acme", timezone: "UTC" });
     expect(res.status).toBe(201);
     ctx.cleanup();
   });

@@ -305,6 +305,48 @@ CREATE INDEX IF NOT EXISTS idx_issued_numbers_block ON issued_numbers(block_id);
       }
     },
   },
+  {
+    version: 7,
+    // Replace password-based admin auth with email OTP. Add email to
+    // admin_credentials, add admin_otps table. Existing rows without an email
+    // are cleared (along with admin_sessions) so setup is redone.
+    sql: `
+CREATE TABLE IF NOT EXISTS admin_otps (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  consumed_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_admin_otps_email ON admin_otps(email);
+`,
+    up: (db) => {
+      const cols = (db.pragma("table_info(admin_credentials)") as { name: string }[]).map((c) => c.name);
+      let incompleteBefore = false;
+      if (!cols.includes("email")) {
+        const count = (db.prepare("SELECT COUNT(*) AS n FROM admin_credentials").get() as { n: number }).n;
+        incompleteBefore = count > 0;
+        db.exec(`CREATE TABLE admin_credentials_new (
+          id INTEGER PRIMARY KEY CHECK(id=1),
+          email TEXT,
+          password_hash TEXT,
+          recovery_hash TEXT,
+          updated_at TEXT NOT NULL
+        )`);
+        db.exec(`INSERT INTO admin_credentials_new (id, email, password_hash, recovery_hash, updated_at)
+                 SELECT id, NULL, password_hash, recovery_hash, updated_at FROM admin_credentials`);
+        db.exec("DROP TABLE admin_credentials");
+        db.exec("ALTER TABLE admin_credentials_new RENAME TO admin_credentials");
+      }
+      db.prepare("UPDATE admin_credentials SET email = LOWER(TRIM(email)) WHERE email IS NOT NULL").run();
+      const del = db.prepare("DELETE FROM admin_credentials WHERE email IS NULL OR TRIM(email) = ''").run();
+      if (incompleteBefore || del.changes > 0) {
+        db.prepare("DELETE FROM admin_sessions").run();
+      }
+    },
+  },
 ];
 
 export function runMigrations(db: Database.Database): void {

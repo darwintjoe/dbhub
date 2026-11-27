@@ -166,28 +166,52 @@ function loginDialog() {
   const wrap = dom.el("div", { class: "login" });
   const cardEl = dom.el("div", { class: "card login-card" });
   cardEl.appendChild(dom.el("h2", { text: "Admin login" }));
-  const input = dom.el("input", { type: "password", placeholder: "Admin password", "aria-label": "Admin password" });
-  const btn = dom.actionButton("Login", async () => {
-    const password = input.value.trim();
-    if (!password) return;
+  const emailInput = dom.el("input", { type: "email", placeholder: "Admin email", "aria-label": "Admin email" });
+  const codeInput = dom.el("input", { type: "text", placeholder: "6-digit code", "aria-label": "OTP code" });
+  codeInput.hidden = true;
+  const msg = dom.el("div", { class: "muted" });
+  const devOtpEl = dom.el("div", { class: "muted" });
+  let pendingEmail = "";
+  const sendBtn = dom.actionButton("Send code", async () => {
+    const email = emailInput.value.trim();
+    if (!email) return;
     try {
-      const data = await api("/api/v1/admin/session", { method: "POST", body: JSON.stringify({ password }) });
+      const data = await api("/api/v1/admin/auth/otp/request", { method: "POST", body: JSON.stringify({ email }) });
+      pendingEmail = email;
+      codeInput.hidden = false;
+      verifyBtn.hidden = false;
+      sendBtn.hidden = true;
+      msg.textContent = "Code sent. Enter it below.";
+      if (data && data.devOtp) {
+        devOtpEl.textContent = "Dev OTP: " + data.devOtp;
+      } else {
+        devOtpEl.textContent = "";
+      }
+    } catch (e) {
+      const text = String((e && (e.message || e.error)) || "");
+      msg.textContent = /setup/i.test(text)
+        ? "Setup is not finished yet. Use the setup code link below."
+        : "Unable to send code";
+    }
+  }, { primary: true });
+  const verifyBtn = dom.actionButton("Verify", async () => {
+    const code = codeInput.value.trim();
+    if (!code) return;
+    try {
+      const data = await api("/api/v1/admin/auth/otp/verify", { method: "POST", body: JSON.stringify({ email: pendingEmail, code }) });
       if (data && data.csrfToken) setCsrfToken(data.csrfToken);
       clearError();
       location.hash = "#/overview";
       boot();
     } catch (e) {
-      const text = String((e && (e.message || e.error)) || "");
-      msg.textContent = /setup/i.test(text)
-        ? "Setup is not finished yet. Use the setup code link below."
-        : "Invalid password";
+      msg.textContent = "Invalid or expired code";
     }
   }, { primary: true });
-  const msg = dom.el("div", { class: "muted" });
+  verifyBtn.hidden = true;
   const link = dom.el("a", { href: "#/setup", text: "Use setup code" });
   const demoLink = dom.el("a", { href: "?demo=1", text: "View demo →", class: "btn btn-ghost" });
   const demoRow = dom.el("div", { class: "row" }, [dom.el("span", { class: "muted", text: "Explore the full dashboard with simulated data:" }), demoLink]);
-  cardEl.append(input, btn, msg, link, demoRow);
+  cardEl.append(emailInput, sendBtn, codeInput, verifyBtn, msg, devOtpEl, link, demoRow);
   wrap.appendChild(cardEl);
   return wrap;
 }

@@ -18,25 +18,6 @@ export interface AdminSessionRow {
   user_agent: string | null;
 }
 
-export function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16);
-  const hash = crypto.scryptSync(password, salt, 64);
-  return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
-}
-
-export function verifyPassword(password: string, stored: string): boolean {
-  const parts = stored.split("$");
-  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
-  try {
-    const salt = Buffer.from(parts[1]!, "hex");
-    const expected = Buffer.from(parts[2]!, "hex");
-    const actual = crypto.scryptSync(password, salt, expected.length);
-    return crypto.timingSafeEqual(actual, expected);
-  } catch {
-    return false;
-  }
-}
-
 export function createAdminSession(db: any, opts: { ip?: string | undefined; userAgent?: string | undefined } = {}): {
   sessionId: string;
   token: string;

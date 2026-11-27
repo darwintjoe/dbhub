@@ -2,6 +2,13 @@
 
 DBHub admin UI is available at `/admin`. Authentication uses an HttpOnly `dbhub_admin` session cookie plus CSRF token; bearer admin token remains for CLI/automation.
 
+## Admin login (email OTP)
+
+- Admin login uses a 6-digit email OTP: 5-minute TTL, max 5 attempts, single-use, 60-second resend cooldown.
+- Delivery is echo-only for testing: set `DBHUB_OTP_ECHO=1` to include `devOtp` in the request response. Default OFF; never echoed or logged when off.
+- No recovery code exists. If admin access is lost, rerun `npm run setup-code -- --reset` and redo setup.
+- Production admin login is impossible until a real email transport exists.
+
 ## Setup code
 - Generated at install/startup with >=128 bits entropy, grouped, TTL 30 minutes, max 10 attempts.
 - Reset with `npm run setup-code -- --reset`.

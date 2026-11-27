@@ -42,12 +42,12 @@ describe("dev no-auth mode", () => {
     }
   });
 
-  it("accepts any password on login", async () => {
+  it("accepts login without credentials in dev mode", async () => {
     process.env[DEV_NO_AUTH_ENV] = "yes";
     const ctx = makeCtx();
     try {
       const app = createAdminApp(ctx) as any;
-      const res = await request(app).post("/api/v1/admin/session").send({ password: "" });
+      const res = await request(app).post("/api/v1/admin/session").send({});
       expect(res.status).toBe(200);
       expect(res.body.authenticated).toBe(true);
       expect(res.body.csrfToken).toBe(DEV_CSRF_TOKEN);

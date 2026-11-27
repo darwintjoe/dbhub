@@ -10,7 +10,7 @@ export function mountSetup(main, ctx) {
   wrap.appendChild(cardEl);
   main.appendChild(wrap);
 
-  const state = { company: "", timezone: "UTC", password: "", code: "", recovery: null };
+  const state = { company: "", timezone: "UTC", email: "", code: "" };
 
   function labelInput(label, type, value, onChange) {
     const input = el("input", { type, value: value || "" });
@@ -22,19 +22,18 @@ export function mountSetup(main, ctx) {
     step.replaceChildren(
       labelInput("Company name", "text", state.company, (v) => { state.company = v; }),
       labelInput("Timezone", "text", state.timezone, (v) => { state.timezone = v; }),
-      el("div", { class: "row" }, [actionButton("Next", renderPassword, { primary: true })]),
+      el("div", { class: "row" }, [actionButton("Next", renderEmail, { primary: true })]),
     );
   }
 
-  function renderPassword() {
-    const p1 = labelInput("Admin password", "password", state.password, (v) => { state.password = v; });
-    const p2 = labelInput("Confirm password", "password", "", () => {});
-    const hint = el("p", { class: "muted", text: "At least 8 characters." });
+  function renderEmail() {
+    const input = labelInput("Admin email", "email", state.email, (v) => { state.email = v; });
+    const hint = el("p", { class: "muted", text: "OTP login codes will be sent to this address." });
     const next = actionButton("Next", () => {
-      if (state.password.length < 8) { toast("Password too short", "warning"); return; }
+      if (!state.email || !state.email.includes("@")) { toast("Enter a valid email", "warning"); return; }
       renderCode();
     }, { primary: true });
-    step.replaceChildren(p1, p2, hint, el("div", { class: "row" }, [next]));
+    step.replaceChildren(input, hint, el("div", { class: "row" }, [next]));
   }
 
   function renderCode() {
@@ -52,32 +51,14 @@ export function mountSetup(main, ctx) {
       const data = await api("/api/v1/admin/setup", {
         method: "POST",
         body: JSON.stringify({
-          code: state.code, password: state.password,
+          code: state.code, email: state.email,
           companyName: state.company, timezone: state.timezone,
         }),
       });
-      state.recovery = data.recoveryCode;
       if (data.csrfToken) ctx.setCsrfToken?.(data.csrfToken);
-      renderRecovery();
-    } catch (e) { toast(e.message, "warning"); }
-  }
-
-  function renderRecovery() {
-    const pre = el("pre", { text: state.recovery || "" });
-    const saved = el("input", { type: "checkbox" });
-    const savedLabel = el("label", { text: "I saved this recovery code" });
-    const enter = actionButton("Enter dashboard", () => {
-      if (!saved.checked) { toast("Please confirm you saved the recovery code", "warning"); return; }
       location.hash = "#/overview";
       ctx.boot?.();
-    }, { primary: true });
-    step.replaceChildren(
-      el("h3", { text: "Save your recovery code" }),
-      el("p", { class: "muted", text: "This code can restore admin access. Store it offline." }),
-      pre,
-      el("div", { class: "row" }, [copyButton(() => state.recovery), savedLabel, saved]),
-      el("div", { class: "row" }, [enter]),
-    );
+    } catch (e) { toast(e.message, "warning"); }
   }
 
   renderIdentity();
