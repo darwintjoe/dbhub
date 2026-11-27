@@ -84,33 +84,43 @@ function drawGauge(rec, w, h) {
   const cy = h * 0.82;
   const r = Math.max(20, Math.min(w / 2 - 12, h * 0.78 - 8));
   const ratio = Math.max(0, Math.min(1, (value - min) / (max - min)));
-  const arc = `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`;
-  const length = Math.PI * r;
+  const severity = o.severity || sevOf(value, o.thresholds, false);
 
   const svg = svgEl("svg", { class: "chart-svg chart-gauge", viewBox: `0 0 ${w} ${h}`, width: "100%", height: "100%" });
-  svg.appendChild(svgEl("path", { class: "chart-track", d: arc, fill: "none", "stroke-width": Math.max(8, r * 0.14), "stroke-linecap": "round" }));
 
-  const severity = o.severity || sevOf(value, o.thresholds, false);
+  // dial face
   svg.appendChild(svgEl("path", {
-    class: `chart-value-arc chart-sev-${severityClass(severity)}`,
-    d: arc,
-    fill: "none",
-    "stroke-width": Math.max(8, r * 0.14),
-    "stroke-linecap": "round",
-    "stroke-dasharray": `${(ratio * length).toFixed(2)} ${length.toFixed(2)}`,
+    class: "chart-dial-face chart-dial",
+    d: `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} L ${cx - r} ${cy} Z`,
   }));
 
   // ticks at 0 / 25 / 50 / 75 / 100
   for (let i = 0; i <= 4; i++) {
     const angle = Math.PI - (i / 4) * Math.PI;
-    const ix = cx + Math.cos(angle) * r;
-    const iy = cy - Math.sin(angle) * r;
-    const ox = cx + Math.cos(angle) * (r + 5);
-    const oy = cy - Math.sin(angle) * (r + 5);
-    svg.appendChild(svgEl("line", { class: "chart-tick", x1: ix, y1: iy, x2: ox, y2: oy }));
+    const inner = r - Math.max(6, r * 0.12);
+    const outer = r + 3;
+    const ix = cx + Math.cos(angle) * inner;
+    const iy = cy - Math.sin(angle) * inner;
+    const ox = cx + Math.cos(angle) * outer;
+    const oy = cy - Math.sin(angle) * outer;
+    svg.appendChild(svgEl("line", { class: "chart-tick chart-gauge-tick", x1: ix.toFixed(1), y1: iy.toFixed(1), x2: ox.toFixed(1), y2: oy.toFixed(1) }));
   }
 
-  svg.appendChild(svgEl("text", { class: "chart-value-text", x: cx, y: cy - r * 0.18, "text-anchor": "middle", "dominant-baseline": "middle" }, `${Math.round(value)}${o.unit || ""}`));
+  // needle
+  const theta = Math.PI * (1 - ratio);
+  const tipR = r * 0.86;
+  const nx = cx + Math.cos(theta) * tipR;
+  const ny = cy - Math.sin(theta) * tipR;
+  svg.appendChild(svgEl("line", {
+    class: `chart-needle needle chart-sev-${severityClass(severity)}`,
+    x1: cx.toFixed(1), y1: cy.toFixed(1), x2: nx.toFixed(1), y2: ny.toFixed(1),
+  }));
+  svg.appendChild(svgEl("circle", {
+    class: `chart-needle-hub chart-sev-${severityClass(severity)}`,
+    cx: cx.toFixed(1), cy: cy.toFixed(1), r: Math.max(3, r * 0.07).toFixed(1),
+  }));
+
+  svg.appendChild(svgEl("text", { class: "chart-value-text", x: cx, y: cy - r * 0.32, "text-anchor": "middle", "dominant-baseline": "middle" }, `${Math.round(value)}${o.unit || ""}`));
   if (o.label) svg.appendChild(svgEl("text", { class: "chart-label", x: cx, y: cy + 16, "text-anchor": "middle" }, o.label));
 
   node.appendChild(svg);

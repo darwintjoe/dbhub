@@ -88,7 +88,7 @@ export function mountMonitoring(main, ctx) {
     );
 
     charts.lineChart(cpuChart.body, {
-      series: [{ name: "CPU %", values: h.hostCpu || h.cpu || [], fill: true }],
+      series: [{ name: "CPU %", values: h.hostCpu || h.cpu || [] }],
       unit: "%", min: 0, max: 100, legend: true,
       timeLabels: h.timeLabels || [],
     });
@@ -96,14 +96,14 @@ export function mountMonitoring(main, ctx) {
     charts.perCoreBars(coreBox, { values: host.cpuPercentPerCore || [], thresholds: status.THRESHOLDS.cpu });
 
     charts.lineChart(memChart.body, {
-      series: [{ name: "Used %", values: h.hostMemUsedPercent || [], fill: true }],
+      series: [{ name: "Used %", values: h.hostMemUsedPercent || [] }],
       unit: "%", min: 0, max: 100, legend: true, timeLabels: h.timeLabels || [],
     });
     memChart.footer.replaceChildren(el("span", { text: `${formatBytes(memUsed)} of ${formatBytes(memTotal)}` }));
     charts.lineChart(procChart.body, {
       series: [
-        { name: "Heap", values: h.processHeap || h.memory || [], fill: true },
-        { name: "RSS", values: h.memory || [], fill: true },
+        { name: "Heap", values: h.processHeap || h.memory || [] },
+        { name: "RSS", values: h.memory || [] },
       ],
       legend: true, timeLabels: h.timeLabels || [],
     });
@@ -114,8 +114,8 @@ export function mountMonitoring(main, ctx) {
 
     charts.lineChart(nicChart.body, {
       series: [
-        { name: "Received", values: h.networkRx || [], fill: true },
-        { name: "Sent", values: h.networkTx || [], fill: true },
+        { name: "Received", values: h.networkRx || [] },
+        { name: "Sent", values: h.networkTx || [] },
       ],
       unit: "B/s", legend: true, timeLabels: h.timeLabels || [],
     });
@@ -160,8 +160,8 @@ export function mountMonitoring(main, ctx) {
     } else {
       charts.lineChart(diskIo.body, {
         series: [
-          { name: "Read", values: (h.diskRead || []), fill: true },
-          { name: "Write", values: (h.diskWrite || []), fill: true },
+          { name: "Read", values: (h.diskRead || []), },
+          { name: "Write", values: (h.diskWrite || []), },
         ],
         unit: "B/s", legend: true, timeLabels: h.timeLabels || [],
       });
@@ -224,7 +224,7 @@ export function mountMonitoring(main, ctx) {
       kv("5xx responses", badge(formatNumber(req.status5xx), Number(req.status5xx) > 0 ? "critical" : "ok")),
     );
     charts.lineChart(reqChart.body, {
-      series: [{ name: "Requests/s", values: h.requestsPerSec || h.requests || [], fill: true }],
+      series: [{ name: "Requests/s", values: h.requestsPerSec || h.requests || [] }],
       legend: true, timeLabels: h.timeLabels || [],
     });
     reqChart.footer.replaceChildren(el("span", { text: `${formatNumber((h.requestsPerSec || h.requests || []).slice(-1)[0] ?? 0)} requests/s` }));

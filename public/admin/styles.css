@@ -321,6 +321,9 @@ pre {
 .chart-empty-text { fill: var(--muted); font-size: 13px; }
 .chart-track { stroke: var(--surface-3); }
 .chart-tick { stroke: var(--border-strong); stroke-width: 1.5; }
+.chart-dial-face { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 1; }
+.chart-needle { stroke-width: 2.5; stroke-linecap: round; }
+.chart-needle-hub { stroke: var(--surface); stroke-width: 1.5; }
 .chart-value-arc { transition: stroke-dasharray 0.4s ease; }
 .chart-sev-ok { stroke: var(--ok); fill: var(--ok); color: var(--ok); }
 .chart-sev-warning { stroke: var(--warning); fill: var(--warning); color: var(--warning); }
