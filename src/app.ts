@@ -253,8 +253,8 @@ export function createAdminApp(...args: any[]): any {
       res.status(404).end();
       return;
     }
-    // Revalidate so UI changes are picked up immediately; sendFile provides ETags.
-    res.setHeader("Cache-Control", "no-cache");
+    // Never cache admin assets so UI changes are picked up immediately.
+    res.setHeader("Cache-Control", "no-store");
     res.sendFile(targetFile);
   });
 

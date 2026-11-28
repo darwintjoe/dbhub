@@ -358,6 +358,8 @@ pre {
 .series-3 { stroke: var(--s3); fill: var(--s3); color: var(--s3); }
 .series-4 { stroke: var(--s4); fill: var(--s4); color: var(--s4); }
 .series-5 { stroke: var(--s5); fill: var(--s5); color: var(--s5); }
+/* Open line paths must stay strokes; series colour classes above would otherwise fill them. */
+.chart-svg .chart-line { fill: none; }
 .area-0 { fill: var(--s0); }
 .area-1 { fill: var(--s1); }
 .area-2 { fill: var(--s2); }

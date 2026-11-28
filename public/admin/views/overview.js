@@ -162,7 +162,7 @@ export function mountOverview(main, ctx) {
     heroCards.forEach((c, i) => {
       const g = gauges[i];
       charts.gauge(c.body, g);
-      charts.sparkline(c.sub, g.hist, { color: g.color, fill: true });
+      charts.sparkline(c.sub, g.hist, { color: g.color });
       c.footer.replaceChildren(el("span", { text: g.sub }));
     });
 
@@ -251,8 +251,8 @@ export function mountOverview(main, ctx) {
     // running charts
     charts.lineChart(cpuMem.body, {
       series: [
-        { name: "CPU %", values: cpuHist, fill: true },
-        { name: "Memory %", values: memHist, fill: true },
+        { name: "CPU %", values: cpuHist },
+        { name: "Memory %", values: memHist },
       ],
       unit: "%", min: 0, max: 100, legend: true,
       timeLabels: (h.timeLabels || []).slice(-cpuHist.length),
@@ -263,8 +263,8 @@ export function mountOverview(main, ctx) {
     );
     charts.lineChart(net.body, {
       series: [
-        { name: "Received", values: rxHist, fill: true },
-        { name: "Sent", values: txHist, fill: true },
+        { name: "Received", values: rxHist },
+        { name: "Sent", values: txHist },
       ],
       unit: "B/s", legend: true,
       timeLabels: (h.timeLabels || []).slice(-rxHist.length),
@@ -275,15 +275,15 @@ export function mountOverview(main, ctx) {
     );
     charts.lineChart(rate.body, {
       series: [
-        { name: "Accepted", values: h.acceptedPerSec || h.ingest || [], fill: true },
-        { name: "Events", values: h.eventsPerSec || [], fill: true },
+        { name: "Accepted", values: h.acceptedPerSec || h.ingest || [] },
+        { name: "Events", values: h.eventsPerSec || [] },
       ],
       unit: "/s", legend: true,
       timeLabels: (h.timeLabels || []).slice(-(h.acceptedPerSec || []).length),
     });
     rate.footer.replaceChildren(el("span", { text: `${(h.acceptedPerSec || []).slice(-1)[0] ?? 0}/s accepted` }));
     charts.lineChart(growth.body, {
-      series: [{ name: "Database", values: h.dbBytes || [], fill: true }],
+      series: [{ name: "Database", values: h.dbBytes || [] }],
       legend: true,
       timeLabels: (h.timeLabels || []).slice(-(h.dbBytes || []).length),
     });
